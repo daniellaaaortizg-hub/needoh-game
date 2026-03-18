@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>NeeDoh Game</title>
+<link rel="manifest" href="manifest.json">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+body {
+    margin: 0;
+    font-family: Arial;
+    text-align: center;
+    background: white;
+}
+
+canvas {
+    display: none;
+    margin: auto;
+    background: white;
+}
+
+.option {
+    width: 100px;
+    margin: 8px;
+    cursor: pointer;
+}
+
+.locked {
+    opacity: 0.3;
+}
+
+#hud {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    font-size: 18px;
+    display: none;
+}
+</style>
+</head>
+
+<script>
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("service-worker.js");
+}
+</script>
+<body>
+
+<h1>Escoge tu NeeDoh</h1>
+
+<!-- personajes -->
+<img id="n1" src="needoh.jpg" class="option">
+<img id="n2" src="needoh rosa.jpg" class="option">
+<img id="n3" src="needoh morado.jpg" class="option">
+<img id="swirl" src="needohswirl.png" class="option">
+<img id="gumdrop" src="gumdrop needoh.jpg" class="option">
+<img id="jelly" src="needoh jellyfish.jpg" class="option">
+<img id="dream" src="dreamdropneedoh.jpg" class="option">
+<img id="trio" src="needoh trio.jpg" class="option">
+
+<p id="info"></p>
+
+<div id="hud"></div>
+<canvas id="gameCanvas" width="400" height="600"></canvas>
+
+<script>
+let totalScore = localStorage.getItem("totalScore") || 0;
+
+// desbloqueos
+let unlocks = {
+    swirl: totalScore >= 200,
+    gumdrop: totalScore >= 50,
+    jelly: totalScore >= 120,
+    dream: totalScore >= 300,
+    trio: totalScore >= 500
+};
+
+// referencias
+let chars = {
+    n1: document.getElementById("n1"),
+    n2: document.getElementById("n2"),
+    n3: document.getElementById("n3"),
+    swirl: document.getElementById("swirl"),
+    gumdrop: document.getElementById("gumdrop"),
+    jelly: document.getElementById("jelly"),
+    dream: document.getElementById("dream"),
+    trio: document.getElementById("trio")
+};
+
+// bloquear visualmente
+for (let key in unlocks) {
+    if (!unlocks[key]) chars[key].classList.add("locked");
+}
+
+// clicks
+chars.n1.onclick = () => startGame(chars.n1.src);
+chars.n2.onclick = () => startGame(chars.n2.src);
+chars.n3.onclick = () => startGame(chars.n3.src);
+
+for (let key in unlocks) {
+    chars[key].onclick = () => {
+        if (unlocks[key]) startGame(chars[key].src);
+    };
+}
+
+document.getElementById("info").innerText =
+"Puntos totales: " + totalScore;
+
+// canvas
+let canvas = document.getElementById("gameCanvas");
+let ctx = canvas.getContext("2d");
+let hud = document.getElementById("hud");
+
+let bird, pipes, frame, score, lives, gameStarted;
+
+function startGame(imgSrc) {
+    document.querySelectorAll(".option").forEach(e => e.style.display = "none");
+    document.querySelector("h1").style.display = "none";
+    document.getElementById("info").style.display = "none";
+
+    canvas.style.display = "block";
+    hud.style.display = "block";
+
+    bird = {
+        x: 80,
+        y: 250,
+        width: 50,
+        height: 50,
+        gravity: 0.4,
+        lift: -8,
+        velocity: 0,
+        img: new Image()
+    };
+
+    bird.img.src = imgSrc;
+
+    pipes = [];
+    frame = 0;
+    score = 0;
+    lives = 3;
+    gameStarted = true;
+
+    loop();
+}
+
+function createPipe() {
+    let gap = 200;
+    let top = Math.random() * 250;
+
+    pipes.push({
+        x: canvas.width,
+        top: top,
+        bottom: top + gap,
+        width: 60,
+        passed: false
+    });
+}
+
+function loop() {
+    if (!gameStarted) return;
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // bird
+    bird.velocity += bird.gravity;
+    bird.y += bird.velocity;
+    ctx.drawImage(bird.img, bird.x, bird.y, 50, 50);
+
+    pipes.forEach(pipe => {
+        pipe.x -= 1.5;
+
+        ctx.fillStyle = "black";
+        ctx.fillRect(pipe.x, 0, pipe.width, pipe.top);
+        ctx.fillRect(pipe.x, pipe.bottom, pipe.width, canvas.height);
+
+        if (!pipe.passed && pipe.x < bird.x) {
+            score++;
+            totalScore++;
+            pipe.passed = true;
+        }
+
+        if (
+            bird.x < pipe.x + pipe.width &&
+            bird.x + 50 > pipe.x &&
+            (bird.y < pipe.top || bird.y + 50 > pipe.bottom)
+        ) {
+            loseLife();
+        }
+    });
+
+    if (frame % 120 === 0) createPipe();
+
+    hud.innerText = "Puntos: " + totalScore + " | Vidas: " + lives;
+
+    frame++;
+    requestAnimationFrame(loop);
+}
+
+function loseLife() {
+    lives--;
+
+    if (lives <= 0) {
+        endGame();
+    } else {
+        bird.y = 250;
+        bird.velocity = 0;
+        pipes = [];
+    }
+}
+
+function endGame() {
+    gameStarted = false;
+
+    localStorage.setItem("totalScore", totalScore);
+
+    alert("Game Over\nTotal: " + totalScore);
+    location.reload();
+}
+
+document.addEventListener("click", () => {
+    if (gameStarted) bird.velocity = bird.lift;
+});
+
+document.addEventListener("keydown", () => {
+    if (gameStarted) bird.velocity = bird.lift;
+});
+</script>
+<script>
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("service-worker.js")
+    .then(() => console.log("Service Worker registrado"))
+    .catch(err => console.log("Error:", err));
+}
+</script>
+</body>
+</html>
